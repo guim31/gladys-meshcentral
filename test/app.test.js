@@ -560,8 +560,41 @@ test('one connection for concurrent callers, and no login for an action after a 
     assert.match(ack.error.en, /user name or password refused/);
     assert.equal(world.mesh.state.logins, logins, 'no new login');
     // A Gladys reconnection gives the same refused credentials: not tried again.
-    await world.app.restart(await world.gladys.getConfig());
+    await world.app.restart(await world.gladys.getConfig(), { keepBlocked: true });
     assert.equal(world.mesh.state.logins, logins);
+    // ...and the status and the widget still say why.
+    assert.match(world.gladys.fake.connectionStatus.message.en, /password refused/);
+    const widget = await world.gladys.fake.widgetGet('computers', { settings: {}, language: 'en' });
+    assert.match((widget.data.content ?? widget.data).components[0].text, /password refused/);
+    // Saving the configuration tries again.
+    await world.gladys.fake.configUpdated({ ...world.config, allow_power_actions: true });
+    assert.equal(world.mesh.state.logins, logins + 1);
+    assert.equal(world.gladys.fake.connectionStatus.connected, true);
+  } finally {
+    await world.close();
+  }
+});
+
+test('with timers, the end of the grace window reads by itself, a flapping channel never extends it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const clock = createClock();
+  const world = await createWorld({ timers: true, now: clock.now });
+  try {
+    await world.addDevices((d) => d.external_id === LIVING);
+    world.mesh.state.setOnline(NODES.livingRoom, false);
+    world.mesh.dropSessions();
+    await until(() => world.mesh.sessions === 0, 'the session dropped');
+    await world.app.readNow();
+    // The channel drops again two minutes later: same window.
+    clock.advance(2 * 60000);
+    world.mesh.dropSessions();
+    await until(() => world.mesh.sessions === 0, 'the second drop');
+    await world.app.readNow();
+    assert.deepEqual(world.gladys.fake.sceneEvents, []);
+    clock.advance(RECONNECT_GRACE_MS);
+    t.mock.timers.tick(RECONNECT_GRACE_MS + 1000);
+    await until(() => world.gladys.fake.sceneEvents.length === 1, 'the event after the window');
+    assert.equal(world.gladys.fake.sceneEvents[0].key, 'computer_offline');
   } finally {
     await world.close();
   }

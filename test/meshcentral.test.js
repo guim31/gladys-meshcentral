@@ -206,3 +206,31 @@ test('a request of a closed client fails at once, a dropped channel is reported'
     await mesh.close();
   }
 });
+
+test('keepalive: a link that stops answering pings is closed and reported', async () => {
+  const mesh = await startFakeMeshCentral();
+  const client = createMeshClient({
+    url: mesh.url,
+    username: USERNAME,
+    password: PASSWORD,
+    keepaliveMs: 30,
+  });
+  try {
+    await client.connect();
+    let closed = 0;
+    client.onClose(() => {
+      closed += 1;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.equal(closed, 0, 'pongs keep it open');
+    mesh.freeze();
+    for (let i = 0; i < 50 && closed === 0; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(closed, 1);
+    assert.ok(!client.connected);
+  } finally {
+    client.close();
+    await mesh.close();
+  }
+});

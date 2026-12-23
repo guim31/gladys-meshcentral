@@ -12,9 +12,9 @@
 // not done it for 90 % of a period. One read is three requests, whatever the
 // number of computers.
 //
-// A refused login is never retried on a timer: MeshCentral bans an address
-// after 10 failed logins in 10 minutes. A new configuration or the connection
-// test tries again.
+// A refused login is never retried on a timer, by an action or by a Gladys
+// reconnection: MeshCentral bans an address after 10 failed logins in 10
+// minutes. Saving the configuration or the connection test tries again.
 //
 // Logs: info is the lifecycle only (start, connection, MeshCentral or a
 // computer lost and back, one line per command); a failure that repeats is
@@ -105,6 +105,10 @@ export function createApp({
   let graceUntil = 0;
   /** The read before the outage, the reference of the events after the window. */
   let eventBase = null;
+  let graceTimer = null;
+  let connectingGeneration = -1;
+  // Computer key -> last time a read saw it online (offline_minutes).
+  const lastOnline = new Map();
   let lastReadAt = 0;
   let inFlight = null;
   let rerun = false;
@@ -149,7 +153,7 @@ export function createApp({
       (device) => !onlyDevice || device.external_id === onlyDevice,
     );
     if (created.length === 0) return;
-    const values = featureValues(gladys, snapshot, config, { now: now(), timeZone });
+    const values = featureValues(gladys, shown(), config, { now: now(), timeZone });
     const states = [];
     for (const device of created) {
       for (const feature of device.features ?? []) {
@@ -185,9 +189,14 @@ export function createApp({
     }
   }
 
+  /** What Gladys is shown: the read before the outage while the agents reconnect. */
+  function shown() {
+    return now() < graceUntil && eventBase ? eventBase : snapshot;
+  }
+
   function widgetContent(language, settings = {}) {
     return buildComputersContent({
-      snapshot,
+      snapshot: shown(),
       language,
       configured: isConfigured(config),
       error: lastError,
@@ -204,7 +213,7 @@ export function createApp({
   }
 
   async function fireEvents(previous) {
-    for (const event of transitionEvents(gladys, previous, snapshot, offline, now())) {
+    for (const event of transitionEvents(gladys, previous, snapshot, offline, now(), lastOnline)) {
       try {
         await gladys.publishSceneEvent(event.key, event.data);
         logger.debug(`Scene event ${event.key}`);
@@ -221,6 +230,7 @@ export function createApp({
       if (!present.has(key)) offline.delete(key);
     }
     for (const computer of snapshot.computers) {
+      if (computer.online) lastOnline.set(computer.key, now());
       if (!computer.online && !offline.has(computer.key)) {
         offline.set(computer.key, now());
         // At the first read, an offline computer is a state, not news.
@@ -268,13 +278,13 @@ export function createApp({
 
   function ensureConnection() {
     if (connection?.connected) return Promise.resolve(connection);
-    if (connecting) return connecting;
+    if (connecting && connectingGeneration === generation) return connecting;
     // A channel found dead (its close not seen yet) is an outage too.
     if (connection && snapshot) lost = true;
     dropConnection();
     const opened = generation;
     const client = createClient(config);
-    connecting = client
+    const attempt = client
       .connect()
       .then(
         () => {
@@ -289,23 +299,36 @@ export function createApp({
             everConnected = true;
             logger.info('Connected to MeshCentral');
           }
-          if (lost && snapshot) {
+          // One window per outage: a flapping channel never extends it.
+          if (lost && snapshot && eventBase === null) {
             graceUntil = now() + RECONNECT_GRACE_MS;
-            eventBase = eventBase ?? snapshot;
+            eventBase = snapshot;
             logger.debug('Channel back: states and events held while the agents reconnect');
+            if (timers && !stopped) {
+              clearTimeout(graceTimer);
+              graceTimer = setTimeout(() => readNow(), RECONNECT_GRACE_MS + 1000);
+              graceTimer.unref?.();
+            }
           }
           lost = false;
           return client;
         },
         (err) => {
           client.close();
+          // A refused login found by an action counts as much as one found by a read.
+          if (opened === generation && FINAL_KINDS.has(err.kind)) {
+            blocked = true;
+            lastError = withReason(TEXT.unreachable, err);
+          }
           throw err;
         },
       )
       .finally(() => {
-        connecting = null;
+        if (connecting === attempt) connecting = null;
       });
-    return connecting;
+    connecting = attempt;
+    connectingGeneration = opened;
+    return attempt;
   }
 
   /** One read of MeshCentral, and everything that follows from it. */
@@ -318,6 +341,10 @@ export function createApp({
     }
     if (blocked) {
       logger.debug('Login refused earlier: read skipped until the configuration changes');
+      if (lastError) {
+        await setStatus(`error:${JSON.stringify(lastError)}`, false, lastError);
+      }
+      refreshWidget();
       return;
     }
     if (gladys.connected === false) {
@@ -331,7 +358,8 @@ export function createApp({
       fresh = await readSnapshot(client);
     } catch (err) {
       dropConnection();
-      if (snapshot) lost = true;
+      // A slow answer on a living channel is no outage; a lost channel is.
+      if (snapshot && err.kind !== ERROR_KINDS.TIMEOUT) lost = true;
       if (FINAL_KINDS.has(err.kind)) {
         blocked = true;
       }
@@ -377,6 +405,7 @@ export function createApp({
 
   /** Read now, or once more right after the read in progress. */
   function readNow() {
+    if (stopped) return Promise.resolve();
     if (inFlight) {
       // An event during a read: its change may not be in it, read again.
       rerun = true;
@@ -417,29 +446,36 @@ export function createApp({
     }
   }
 
-  /** A new config, a (re)connection to Gladys: start over. */
-  async function restart(newConfig) {
+  /**
+   * A new config, a (re)connection to Gladys: start over. `keepBlocked`: a
+   * Gladys reconnection gives the same config, a refused login stays refused
+   * as long as the credentials do not change.
+   */
+  async function restart(newConfig, { keepBlocked = false } = {}) {
     // A read in progress uses the previous config: let it end, then start over.
     await settle();
     config = normalizeConfig(newConfig);
     generation += 1;
     dropConnection();
-    // A Gladys reconnection gives the same config: a refused login stays refused.
+    connecting = null;
     const key = JSON.stringify([
       config.meshcentral_url,
       config.username,
       config.password,
       config.accept_self_signed,
     ]);
-    if (key !== credentialsKey) blocked = false;
+    if (!keepBlocked || key !== credentialsKey) blocked = false;
     credentialsKey = key;
     everConnected = false;
     lost = false;
     graceUntil = 0;
+    clearTimeout(graceTimer);
     eventBase = null;
     snapshot = null;
-    lastError = null;
+    // Kept when the login stays refused: the status and the widget say why.
+    if (!blocked) lastError = null;
     offline.clear();
+    lastOnline.clear();
     discoveredFingerprint = null;
     statusKey = null;
     stopped = false;
@@ -541,7 +577,7 @@ export function createApp({
 
     gladys.on('connected', async () => {
       try {
-        await restart(await gladys.getConfig());
+        await restart(await gladys.getConfig(), { keepBlocked: true });
       } catch (err) {
         logger.error(`Post-connection initialization failed (${err.message})`);
         await gladys.setConnectionStatus(false, localized(TEXT.initFailed)).catch(() => {});
@@ -557,6 +593,7 @@ export function createApp({
       stopped = true;
       clearTimeout(timer);
       clearTimeout(eventTimer);
+      clearTimeout(graceTimer);
       timer = null;
       eventTimer = null;
       dropConnection();

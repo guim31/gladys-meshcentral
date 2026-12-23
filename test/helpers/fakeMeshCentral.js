@@ -250,6 +250,10 @@ export async function startFakeMeshCentral({ state = createMeshState() } = {}) {
     emit(event) {
       for (const ws of sockets) ws.send(JSON.stringify({ action: 'event', event }));
     },
+    /** Stop answering, pings included, as a dead network link does. */
+    freeze() {
+      for (const ws of sockets) ws._socket.pause();
+    },
     /** Close every session, as a restart of MeshCentral does. */
     dropSessions() {
       for (const ws of sockets) ws.terminate();

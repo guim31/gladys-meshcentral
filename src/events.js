@@ -34,9 +34,17 @@ const data = (gladys, computer) => ({
  * @param {import('./meshcentral/model.js').Snapshot} current
  * @param {Map<string, number>} wentOffline key -> time it was seen offline
  * @param {number} now
+ * @param {Map<string, number>} [lastOnline] key -> last read that saw it online
  * @returns {Array<{ key: string, data: Record<string, string|number|null> }>}
  */
-export function transitionEvents(gladys, previous, current, wentOffline, now) {
+export function transitionEvents(
+  gladys,
+  previous,
+  current,
+  wentOffline,
+  now,
+  lastOnline = new Map(),
+) {
   if (!previous) {
     return [];
   }
@@ -48,8 +56,13 @@ export function transitionEvents(gladys, previous, current, wentOffline, now) {
     if (old.online && !computer.online) {
       events.push({ key: TRIGGER.COMPUTER_OFFLINE, data: data(gladys, computer) });
     } else if (!old.online && computer.online) {
-      // MeshCentral's date of the disconnection, else when this container saw it.
-      const since = old.lastChange ?? wentOffline.get(computer.key);
+      // MeshCentral's date of the disconnection, unless older than a read that
+      // saw it online (a server crash records none); else when this container saw it go.
+      const seen = lastOnline.get(computer.key);
+      const since =
+        old.lastChange != null && (seen === undefined || old.lastChange >= seen)
+          ? old.lastChange
+          : wentOffline.get(computer.key);
       events.push({
         key: TRIGGER.COMPUTER_BACK_ONLINE,
         data: {
