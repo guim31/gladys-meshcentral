@@ -299,10 +299,12 @@ export function createApp({
             everConnected = true;
             logger.info('Connected to MeshCentral');
           }
-          // One window per outage: a flapping channel never extends it.
-          if (lost && snapshot && eventBase === null) {
+          // A running window is never extended by a flapping channel; a
+          // reconnection after it ends (read failed meanwhile) opens a new one,
+          // with the oldest reference kept.
+          if (lost && snapshot && now() >= graceUntil) {
             graceUntil = now() + RECONNECT_GRACE_MS;
-            eventBase = snapshot;
+            eventBase = eventBase ?? snapshot;
             logger.debug('Channel back: states and events held while the agents reconnect');
             if (timers && !stopped) {
               clearTimeout(graceTimer);
@@ -358,8 +360,9 @@ export function createApp({
       fresh = await readSnapshot(client);
     } catch (err) {
       dropConnection();
-      // A slow answer on a living channel is no outage; a lost channel is.
-      if (snapshot && err.kind !== ERROR_KINDS.TIMEOUT) lost = true;
+      // Even a timeout may be MeshCentral hanging (its agents drop too):
+      // holding the states a while costs less than false events.
+      if (snapshot) lost = true;
       if (FINAL_KINDS.has(err.kind)) {
         blocked = true;
       }
