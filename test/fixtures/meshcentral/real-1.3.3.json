@@ -1,0 +1,118 @@
+{
+  "_comment": "Answers of a real MeshCentral 1.3.3 (official Docker image) to control.ashx, with a real MeshAgent (Linux x64) connected and a second one disconnected. Addresses anonymized.",
+  "serverinfo": {
+    "domain": "",
+    "name": "mesh.example.com",
+    "mpsname": "mesh.example.com",
+    "mpsport": 4433,
+    "port": 443,
+    "emailcheck": false,
+    "domainauth": false,
+    "serverTime": 1798039889165,
+    "features": 1186336,
+    "features2": 32897,
+    "features3": 0,
+    "languages": ["en", "ar", "bs", "ca"],
+    "https": true,
+    "redirport": 80,
+    "magenturl": "mc://mesh.example.com",
+    "domainsuffix": "",
+    "logoutonidlesessiontimeout": true,
+    "certExpire": 2524521600000
+  },
+  "userinfo": {
+    "_id": "user//gladysadmin",
+    "name": "gladysadmin",
+    "creation": 1798039397,
+    "links": {
+      "mesh//Vy6213Ksjd6QNnrpDsiULJ4akjDYsawPRWV2rk8j5hDATKSgVDWbX8wqDcxUldqI": {
+        "rights": 4294967295
+      }
+    },
+    "email": "admin@example.com",
+    "emailVerified": true,
+    "siteadmin": 4294967295
+  },
+  "meshes": {
+    "action": "meshes",
+    "meshes": [
+      {
+        "type": "mesh",
+        "_id": "mesh//Vy6213Ksjd6QNnrpDsiULJ4akjDYsawPRWV2rk8j5hDATKSgVDWbX8wqDcxUldqI",
+        "name": "Office",
+        "mtype": 2,
+        "domain": "",
+        "links": {
+          "user//gladysadmin": {
+            "name": "gladysadmin",
+            "rights": 4294967295
+          }
+        },
+        "creation": 1798039425804,
+        "creatorid": "user//gladysadmin",
+        "creatorname": "gladysadmin"
+      }
+    ]
+  },
+  "nodes": {
+    "action": "nodes",
+    "nodes": {
+      "mesh//Vy6213Ksjd6QNnrpDsiULJ4akjDYsawPRWV2rk8j5hDATKSgVDWbX8wqDcxUldqI": [
+        {
+          "type": "node",
+          "mtype": 2,
+          "_id": "node//R2i8IqPhulgTddjYLsnq7sw@TqkKqrP1LA9YSOgdNsWwjQpOmDgzYSRZzarlNEFU",
+          "icon": 1,
+          "name": "office-pc-02",
+          "rname": "office-pc-02",
+          "domain": "",
+          "agent": {
+            "ver": 0,
+            "id": 6,
+            "caps": 30,
+            "core": "Feb 15 2026, 268273611",
+            "root": true
+          },
+          "host": "192.0.2.21",
+          "firstconnect": 1798039557646,
+          "ip": "192.0.2.21",
+          "osdesc": "Debian GNU/Linux 12 (bookworm)",
+          "lastbootuptime": 1791488030000,
+          "defaultRouteIp": "192.0.2.21"
+        },
+        {
+          "type": "node",
+          "mtype": 2,
+          "_id": "node//UVO6hIoPCZbbq1W1Ki5cdJhgQXuAhJPhW4ITmGFpwlVy$GFrSbJjGjNUSw6zhog7",
+          "icon": 1,
+          "name": "office-pc-01",
+          "rname": "office-pc-01",
+          "domain": "",
+          "agent": {
+            "ver": 0,
+            "id": 6,
+            "caps": 30,
+            "core": "Feb 15 2026, 268273611",
+            "root": true
+          },
+          "host": "192.0.2.21",
+          "firstconnect": 1798039866369,
+          "osdesc": "Debian GNU/Linux 12 (bookworm)",
+          "ip": "192.0.2.21",
+          "lastbootuptime": 1791488030000,
+          "defaultRouteIp": "192.0.2.21",
+          "conn": 1,
+          "pwr": 1,
+          "agct": 1798039866369
+        }
+      ]
+    }
+  },
+  "lastconnects": {
+    "action": "lastconnects",
+    "lastconnects": {
+      "node//R2i8IqPhulgTddjYLsnq7sw@TqkKqrP1LA9YSOgdNsWwjQpOmDgzYSRZzarlNEFU": 1798039574251,
+      "node//UVO6hIoPCZbbq1W1Ki5cdJhgQXuAhJPhW4ITmGFpwlVy$GFrSbJjGjNUSw6zhog7": 1798039866370
+    }
+  }
+}

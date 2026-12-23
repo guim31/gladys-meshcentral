@@ -1,101 +1,360 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "MeshCentral",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "MeshCentral: your computers online or offline, sessions, wake, restart, shut down.",
+    "fr": "MeshCentral : vos ordinateurs en ligne ou non, sessions, réveil, redémarrage, extinction.",
+    "de": "MeshCentral: deine Computer online oder offline, Sitzungen, Wecken, Neustart, Herunterfahren.",
+    "es": "MeshCentral: sus ordenadores en línea o no, sesiones, encendido, reinicio, apagado."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-meshcentral:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-meshcentral/main/cover.png",
+  "categories": ["servers"],
+  "transports": ["local"],
   "config_schema": [
     {
-      "key": "intro",
+      "key": "connection_section",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "MeshCentral server",
+        "fr": "Serveur MeshCentral",
+        "de": "MeshCentral-Server",
+        "es": "Servidor MeshCentral"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "A dedicated MeshCentral account is best. With two-factor authentication, create a login token instead (My Account > Login tokens) and use its user name and password.",
+        "fr": "Un compte MeshCentral dédié est préférable. Avec la double authentification, créez plutôt un jeton de connexion (Mon compte > Jetons de connexion) et utilisez son nom et son mot de passe.",
+        "de": "Am besten ein eigenes MeshCentral-Konto. Mit Zwei-Faktor-Authentifizierung lege stattdessen ein Login-Token an (Mein Konto > Login-Tokens) und nutze seinen Namen und sein Passwort.",
+        "es": "Lo mejor es una cuenta de MeshCentral dedicada. Con la autenticación de dos factores, cree en su lugar un token de inicio de sesión (Mi cuenta > Tokens) y use su nombre y su contraseña."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://ylianst.github.io/MeshCentral/",
+          "label": {
+            "en": "MeshCentral documentation",
+            "fr": "Documentation de MeshCentral",
+            "de": "MeshCentral-Dokumentation",
+            "es": "Documentación de MeshCentral"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "meshcentral_url",
+      "type": "string",
+      "label": {
+        "en": "MeshCentral address",
+        "fr": "Adresse de MeshCentral",
+        "de": "MeshCentral-Adresse",
+        "es": "Dirección de MeshCentral"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "The address you open MeshCentral with, with its domain path if any.",
+        "fr": "L'adresse avec laquelle vous ouvrez MeshCentral, avec son chemin de domaine s'il y en a un.",
+        "de": "Die Adresse, mit der du MeshCentral öffnest, mit ihrem Domänenpfad, falls vorhanden.",
+        "es": "La dirección con la que abre MeshCentral, con su ruta de dominio si la hay."
+      },
+      "placeholder": {
+        "en": "https://mesh.example.com",
+        "fr": "https://mesh.example.com",
+        "de": "https://mesh.example.com",
+        "es": "https://mesh.example.com"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "User name",
+        "fr": "Nom d'utilisateur",
+        "de": "Benutzername",
+        "es": "Nombre de usuario"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
+      },
+      "required": true
+    },
+    {
+      "key": "groups",
+      "type": "string",
+      "label": {
+        "en": "Followed groups",
+        "fr": "Groupes suivis",
+        "de": "Überwachte Gruppen",
+        "es": "Grupos supervisados"
+      },
+      "description": {
+        "en": "Device group names, separated by commas. Empty: every group the account sees.",
+        "fr": "Noms des groupes d'appareils, séparés par des virgules. Vide : tous les groupes que voit le compte.",
+        "de": "Namen der Gerätegruppen, durch Kommas getrennt. Leer: alle Gruppen, die das Konto sieht.",
+        "es": "Nombres de los grupos de dispositivos, separados por comas. Vacío: todos los grupos que ve la cuenta."
+      },
+      "placeholder": {
+        "en": "Home, Office",
+        "fr": "Maison, Bureau",
+        "de": "Zuhause, Büro",
+        "es": "Casa, Oficina"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "accept_self_signed",
+      "type": "boolean",
+      "label": {
+        "en": "Accept a self-signed certificate",
+        "fr": "Accepter un certificat auto-signé",
+        "de": "Selbstsigniertes Zertifikat akzeptieren",
+        "es": "Aceptar un certificado autofirmado"
+      },
+      "description": {
+        "en": "MeshCentral creates a self-signed certificate at installation: turn this on only for your own server.",
+        "fr": "MeshCentral crée un certificat auto-signé à l'installation : activez ceci seulement pour votre propre serveur.",
+        "de": "MeshCentral erstellt bei der Installation ein selbstsigniertes Zertifikat: Schalte das nur für deinen eigenen Server ein.",
+        "es": "MeshCentral crea un certificado autofirmado al instalarse: active esto solo para su propio servidor."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "Connections and disconnections arrive at once; this read catches up on the rest. Three requests, whatever the number of computers.",
+        "fr": "Connexions et déconnexions arrivent aussitôt ; cette lecture rattrape le reste. Trois requêtes, quel que soit le nombre d'ordinateurs.",
+        "de": "Verbindungen und Trennungen kommen sofort an; dieses Auslesen holt den Rest nach. Drei Anfragen, egal wie viele Computer.",
+        "es": "Las conexiones y desconexiones llegan al instante; esta lectura recupera el resto. Tres peticiones, sea cual sea el número de ordenadores."
+      },
+      "required": false,
+      "default": "60",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "en": "2 minutes",
+            "fr": "2 minutes",
+            "de": "2 Minuten",
+            "es": "2 minutos"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        },
+        {
+          "value": "600",
+          "label": {
+            "en": "10 minutes",
+            "fr": "10 minutes",
+            "de": "10 Minuten",
+            "es": "10 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "commands_section",
+      "type": "section",
+      "label": {
+        "en": "Power actions",
+        "fr": "Actions d'alimentation",
+        "de": "Energieaktionen",
+        "es": "Acciones de energía"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Off by default: a restart or a shutdown closes the open sessions, unsaved work is lost.",
+        "fr": "Désactivées par défaut : un redémarrage ou une extinction ferme les sessions ouvertes, le travail non enregistré est perdu.",
+        "de": "Standardmäßig aus: Ein Neustart oder Herunterfahren schließt die offenen Sitzungen, nicht gespeicherte Arbeit geht verloren.",
+        "es": "Desactivadas por defecto: un reinicio o un apagado cierra las sesiones abiertas y se pierde el trabajo no guardado."
+      }
+    },
+    {
+      "key": "allow_power_actions",
+      "type": "boolean",
+      "label": {
+        "en": "Allow power actions",
+        "fr": "Autoriser les actions d'alimentation",
+        "de": "Energieaktionen erlauben",
+        "es": "Permitir las acciones de energía"
+      },
+      "description": {
+        "en": "Wake, restart and shut down. The account needs the matching rights on the group.",
+        "fr": "Réveil, redémarrage et extinction. Le compte doit avoir les droits correspondants sur le groupe.",
+        "de": "Wecken, Neustart und Herunterfahren. Das Konto braucht die passenden Rechte in der Gruppe.",
+        "es": "Encendido, reinicio y apagado. La cuenta necesita los permisos correspondientes en el grupo."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de las funciones"
+      },
+      "description": {
+        "en": "Also used for the messages of the integration. Names are set when a device is added.",
+        "fr": "Sert aussi aux messages de l'intégration. Les noms sont fixés à l'ajout d'un appareil.",
+        "de": "Gilt auch für die Meldungen der Integration. Die Namen werden beim Hinzufügen eines Geräts festgelegt.",
+        "es": "También se usa para los mensajes de la integración. Los nombres se fijan al añadir un dispositivo."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "wake_device",
+      "label": {
+        "en": "Wake a computer",
+        "fr": "Réveiller un ordinateur",
+        "de": "Computer aufwecken",
+        "es": "Despertar un ordenador"
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "restart_device",
+      "label": {
+        "en": "Restart a computer",
+        "fr": "Redémarrer un ordinateur",
+        "de": "Computer neu starten",
+        "es": "Reiniciar un ordenador"
+      },
+      "timeout_seconds": 60,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "shutdown_device",
+      "label": {
+        "en": "Shut down a computer",
+        "fr": "Éteindre un ordinateur",
+        "de": "Computer herunterfahren",
+        "es": "Apagar un ordenador"
+      },
+      "timeout_seconds": 60,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
           "required": true
         }
       ]
@@ -103,75 +362,268 @@
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "computer_offline",
+      "label": {
+        "en": "MeshCentral computer offline",
+        "fr": "Ordinateur MeshCentral hors ligne",
+        "de": "MeshCentral-Computer offline",
+        "es": "Ordenador MeshCentral fuera de línea"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "Its agent disconnects: shut down, asleep or off the network",
+        "fr": "Son agent se déconnecte : éteint, en veille ou hors réseau",
+        "de": "Sein Agent trennt sich: aus, im Ruhezustand oder ohne Netz",
+        "es": "Su agente se desconecta: apagado, en reposo o sin red"
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "device_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Computer name",
+            "fr": "Nom de l'ordinateur",
+            "de": "Computername",
+            "es": "Nombre del ordenador"
+          }
+        },
+        {
+          "key": "group",
+          "type": "string",
+          "label": {
+            "en": "Device group",
+            "fr": "Groupe d'appareils",
+            "de": "Gerätegruppe",
+            "es": "Grupo de dispositivos"
+          }
+        },
+        {
+          "key": "os",
+          "type": "string",
+          "label": {
+            "en": "Operating system",
+            "fr": "Système d'exploitation",
+            "de": "Betriebssystem",
+            "es": "Sistema operativo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "computer_back_online",
+      "label": {
+        "en": "MeshCentral computer back online",
+        "fr": "Ordinateur MeshCentral de retour en ligne",
+        "de": "MeshCentral-Computer wieder online",
+        "es": "Ordenador MeshCentral de nuevo en línea"
+      },
+      "description": {
+        "en": "Its agent connects again, with how long it was away",
+        "fr": "Son agent se reconnecte, avec la durée de son absence",
+        "de": "Sein Agent verbindet sich wieder, mit der Dauer der Abwesenheit",
+        "es": "Su agente se vuelve a conectar, con la duración de su ausencia"
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Computer name",
+            "fr": "Nom de l'ordinateur",
+            "de": "Computername",
+            "es": "Nombre del ordenador"
+          }
+        },
+        {
+          "key": "group",
+          "type": "string",
+          "label": {
+            "en": "Device group",
+            "fr": "Groupe d'appareils",
+            "de": "Gerätegruppe",
+            "es": "Grupo de dispositivos"
+          }
+        },
+        {
+          "key": "os",
+          "type": "string",
+          "label": {
+            "en": "Operating system",
+            "fr": "Système d'exploitation",
+            "de": "Betriebssystem",
+            "es": "Sistema operativo"
+          }
+        },
+        {
+          "key": "offline_minutes",
+          "type": "number",
+          "label": {
+            "en": "Minutes offline",
+            "fr": "Minutes hors ligne",
+            "de": "Minuten offline",
+            "es": "Minutos fuera de línea"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "wake_device",
+      "label": {
+        "en": "Wake a computer",
+        "fr": "Réveiller un ordinateur",
+        "de": "Computer aufwecken",
+        "es": "Despertar un ordenador"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Needs \"Allow power actions\" in the configuration",
+        "fr": "Demande « Autoriser les actions d'alimentation » dans la configuration",
+        "de": "Braucht „Energieaktionen erlauben“ in der Konfiguration",
+        "es": "Requiere «Permitir las acciones de energía» en la configuración"
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
           "required": true
         }
-      ],
-      "outputs": [
+      ]
+    },
+    {
+      "key": "restart_device",
+      "label": {
+        "en": "Restart a computer",
+        "fr": "Redémarrer un ordinateur",
+        "de": "Computer neu starten",
+        "es": "Reiniciar un ordenador"
+      },
+      "description": {
+        "en": "Needs \"Allow power actions\" in the configuration",
+        "fr": "Demande « Autoriser les actions d'alimentation » dans la configuration",
+        "de": "Braucht „Energieaktionen erlauben“ in der Konfiguration",
+        "es": "Requiere «Permitir las acciones de energía» en la configuración"
+      },
+      "timeout_seconds": 60,
+      "fields": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "shutdown_device",
+      "label": {
+        "en": "Shut down a computer",
+        "fr": "Éteindre un ordinateur",
+        "de": "Computer herunterfahren",
+        "es": "Apagar un ordenador"
+      },
+      "description": {
+        "en": "Needs \"Allow power actions\" in the configuration",
+        "fr": "Demande « Autoriser les actions d'alimentation » dans la configuration",
+        "de": "Braucht „Energieaktionen erlauben“ in der Konfiguration",
+        "es": "Requiere «Permitir las acciones de energía» en la configuración"
+      },
+      "timeout_seconds": 60,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Computer",
+            "fr": "Ordinateur",
+            "de": "Computer",
+            "es": "Ordenador"
+          },
+          "required": true
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "computers",
+      "label": {
+        "en": "MeshCentral computers",
+        "fr": "Ordinateurs MeshCentral",
+        "de": "MeshCentral-Computer",
+        "es": "Ordenadores MeshCentral"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Computers online and offline, open sessions",
+        "fr": "Ordinateurs en ligne et hors ligne, sessions ouvertes",
+        "de": "Computer online und offline, offene Sitzungen",
+        "es": "Ordenadores en línea y fuera de línea, sesiones abiertas"
+      },
+      "icon": "monitor",
+      "settings": [
+        {
+          "key": "show_sessions",
+          "type": "boolean",
+          "label": {
+            "en": "Show the open sessions",
+            "fr": "Afficher les sessions ouvertes",
+            "de": "Offene Sitzungen anzeigen",
+            "es": "Mostrar las sesiones abiertas"
+          },
+          "default": true
+        },
+        {
+          "key": "show_offline_list",
+          "type": "boolean",
+          "label": {
+            "en": "Show the offline computers",
+            "fr": "Afficher les ordinateurs hors ligne",
+            "de": "Offline-Computer anzeigen",
+            "es": "Mostrar los ordenadores fuera de línea"
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }

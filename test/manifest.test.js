@@ -7,10 +7,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { DEVICE_BLUEPRINTS, SCENE_TRIGGER_KEYS } from '../src/devices/index.js';
-import { SCENE_ACTIONS } from '../src/scenes.js';
-import { WIDGETS } from '../src/widgets.js';
+import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { DEFAULT_CONFIG } from '../src/config.js';
+import { createApp } from '../src/app.js';
+import { TRIGGER } from '../src/events.js';
+import { WIDGET } from '../src/widgets.js';
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
@@ -29,8 +30,20 @@ const allFields = [
   ...(manifest.widgets ?? []).flatMap((widget) => widget.settings ?? []),
 ];
 
-// Actions registered outside the blueprints (see index.js).
-const REGISTRY_LEVEL_ACTIONS = ['identify'];
+// The handlers the integration registers, read off a fake Gladys.
+const registered = { action: new Set(), sceneAction: new Set(), widgetGet: new Set() };
+{
+  const gladys = createFakeGladys();
+  for (const kind of Object.keys(registered)) {
+    const method = `on${kind[0].toUpperCase()}${kind.slice(1)}`;
+    const original = gladys[method].bind(gladys);
+    gladys[method] = (key, cb) => {
+      registered[kind].add(key);
+      return original(key, cb);
+    };
+  }
+  createApp({ gladys, timers: false }).register();
+}
 
 // Manifest fields older Gladys releases reject as unknown, with the first
 // release accepting them. The store validator refuses a manifest whose
@@ -57,14 +70,8 @@ function isAtLeast(version, required) {
   return true;
 }
 
-test('every manifest action has a registered handler', () => {
-  const handled = new Set([
-    ...DEVICE_BLUEPRINTS.flatMap((bp) => Object.keys(bp.actions ?? {})),
-    ...REGISTRY_LEVEL_ACTIONS,
-  ]);
-  for (const action of manifest.actions ?? []) {
-    assert.ok(handled.has(action.key), `manifest action "${action.key}" has no handler`);
-  }
+test('every manifest action has a registered handler, and vice versa', () => {
+  assert.deepEqual([...registered.action].sort(), keysOf(manifest.actions).sort());
 });
 
 test('declaring catalog categories requires Gladys >= 4.86.0', () => {
@@ -82,7 +89,7 @@ test('declaring catalog categories requires Gladys >= 4.86.0', () => {
 
 test('declaring scene triggers, scene actions or widgets requires Gladys >= 5.1.0', () => {
   const declared = CAPABILITY_FIELDS.filter((field) => manifest[field] !== undefined);
-  assert.ok(declared.length > 0, 'the template demonstrates the capability fields');
+  assert.ok(declared.length > 0, 'the integration declares capability fields');
   assert.ok(
     isAtLeast(minGladysVersion(), CAPABILITY_MIN_GLADYS_VERSION),
     `${declared.join(', ')} requires gladys_version >= 5.1.0, got "${manifest.gladys_version}"`,
@@ -90,34 +97,102 @@ test('declaring scene triggers, scene actions or widgets requires Gladys >= 5.1.
 });
 
 test('every scene_actions key has an onSceneAction handler, and vice versa', () => {
-  const declared = keysOf(manifest.scene_actions);
-  for (const key of declared) {
-    assert.equal(typeof SCENE_ACTIONS[key], 'function', `scene action "${key}" has no handler`);
-  }
-  for (const key of Object.keys(SCENE_ACTIONS)) {
-    assert.ok(declared.includes(key), `handler "${key}" is not declared in scene_actions`);
-  }
+  assert.deepEqual([...registered.sceneAction].sort(), keysOf(manifest.scene_actions).sort());
 });
 
 test('every widgets key has an onWidgetGet handler, and vice versa', () => {
-  const declared = keysOf(manifest.widgets);
-  for (const key of declared) {
-    assert.equal(typeof WIDGETS[key]?.get, 'function', `widget "${key}" has no content handler`);
-  }
-  for (const key of Object.keys(WIDGETS)) {
-    assert.ok(declared.includes(key), `widget "${key}" is not declared in widgets`);
-  }
+  assert.deepEqual([...registered.widgetGet].sort(), keysOf(manifest.widgets).sort());
+  assert.deepEqual(Object.values(WIDGET).sort(), keysOf(manifest.widgets).sort());
 });
 
 test('every scene trigger the code fires is declared in scene_triggers, and vice versa', () => {
   // An undeclared key is a 404 on publishSceneEvent; a declared key nobody
   // fires is a dead card in the scene editor.
-  const declared = keysOf(manifest.scene_triggers);
-  for (const key of SCENE_TRIGGER_KEYS) {
-    assert.ok(declared.includes(key), `trigger "${key}" is fired but not declared`);
+  assert.deepEqual(Object.values(TRIGGER).sort(), keysOf(manifest.scene_triggers).sort());
+});
+
+test('every config key has a default in DEFAULT_CONFIG, and no secret has a manifest default', () => {
+  for (const field of manifest.config_schema.filter((f) => f.type !== 'section')) {
+    assert.ok(field.key in DEFAULT_CONFIG, `DEFAULT_CONFIG lacks ${field.key}`);
+    if (field.type === 'secret') {
+      assert.equal(field.default, undefined, `${field.key}: a secret has no default`);
+    }
   }
-  for (const key of declared) {
-    assert.ok(SCENE_TRIGGER_KEYS.includes(key), `trigger "${key}" is declared but never fired`);
+  const declared = new Set(manifest.config_schema.map((f) => f.key));
+  for (const key of Object.keys(DEFAULT_CONFIG)) {
+    assert.ok(declared.has(key), `DEFAULT_CONFIG.${key} is not in the manifest`);
+  }
+});
+
+test('the power actions are off by default, and the integration is local only', () => {
+  const field = manifest.config_schema.find((f) => f.key === 'allow_power_actions');
+  assert.equal(field.default, false);
+  assert.deepEqual(manifest.transports, ['local']);
+  assert.deepEqual(manifest.categories, ['servers']);
+  assert.equal(manifest.name, 'MeshCentral');
+  assert.equal(manifest.docker_image, `ghcr.io/guim31/gladys-meshcentral:${manifest.version}`);
+  assert.equal(
+    manifest.cover_image,
+    'https://raw.githubusercontent.com/guim31/gladys-meshcentral/main/cover.png',
+  );
+});
+
+test('every widget setting has a default the code reads', () => {
+  for (const widget of manifest.widgets) {
+    for (const setting of widget.settings ?? []) {
+      assert.notEqual(setting.default, undefined, `${widget.key}.${setting.key}`);
+    }
+  }
+});
+
+test('every scene trigger variable and filter is a key of the event data', async () => {
+  const { transitionEvents } = await import('../src/events.js');
+  const gladys = createFakeGladys();
+  const computer = (online) => ({
+    key: 'ab'.repeat(48),
+    name: 'Office PC',
+    groupName: 'Office',
+    os: 'Debian GNU/Linux 12 (bookworm)',
+    online,
+  });
+  const events = [
+    ...transitionEvents(
+      gladys,
+      { computers: [computer(true)] },
+      { computers: [computer(false)] },
+      new Map(),
+      0,
+    ),
+    ...transitionEvents(
+      gladys,
+      { computers: [computer(false)] },
+      { computers: [computer(true)] },
+      new Map([['ab'.repeat(48), 0]]),
+      60000,
+    ),
+  ];
+  for (const trigger of manifest.scene_triggers) {
+    const event = events.find((e) => e.key === trigger.key);
+    assert.ok(event, `no event fired for ${trigger.key}`);
+    for (const key of [...trigger.variables, ...(trigger.fields ?? [])].map((v) => v.key)) {
+      assert.ok(key in event.data, `${trigger.key}: ${key} is not in the event data`);
+    }
+  }
+});
+
+test('the configuration actions and the scene actions are the same commands', () => {
+  const commands = keysOf(manifest.actions).filter((key) => key !== 'test_connection');
+  assert.deepEqual(commands.sort(), keysOf(manifest.scene_actions).sort());
+});
+
+test('action fields: a required field never relies on a default (the core applies none)', () => {
+  for (const action of [...(manifest.actions ?? []), ...(manifest.scene_actions ?? [])]) {
+    for (const field of action.fields ?? []) {
+      if (field.required) {
+        assert.equal(field.default, undefined, `${action.key}.${field.key}`);
+      }
+      assert.notEqual(field.type, 'secret', `${action.key}.${field.key}: secret in an action`);
+    }
   }
 });
 
@@ -135,7 +210,7 @@ test('config_schema defaults stay consistent with DEFAULT_CONFIG', () => {
 
 test('section fields are purely presentational', () => {
   const sections = manifest.config_schema.filter((f) => f.type === 'section');
-  assert.ok(sections.length > 0, 'the template demonstrates at least one section block');
+  assert.ok(sections.length > 0, 'the configuration has section blocks');
   for (const section of sections) {
     // A section stores NO value: declaring `required`, `default` or
     // `placeholder` on it rejects the manifest, and its key must never leak
@@ -160,7 +235,7 @@ test('section fields are purely presentational', () => {
 
 test('dynamic selects declare a source and no static options', () => {
   const dynamicSelects = allFields.filter((f) => f.source !== undefined);
-  assert.ok(dynamicSelects.length > 0, 'the template demonstrates a dynamic select');
+  assert.ok(dynamicSelects.length > 0, 'the actions pick a device');
   for (const field of dynamicSelects) {
     assert.equal(field.source, 'devices', 'the only core-defined source in V1 is "devices"');
     assert.equal(
@@ -196,7 +271,7 @@ test('the catalog description holds 10 to 100 characters per language', () => {
 test('field placeholders are multi-language objects', () => {
   // Like `label` and `description`: a plain string rejects the manifest.
   const withPlaceholder = allFields.filter((f) => f.placeholder !== undefined);
-  assert.ok(withPlaceholder.length > 0, 'the template demonstrates a placeholder');
+  assert.ok(withPlaceholder.length > 0, 'the address field shows an example');
   for (const field of withPlaceholder) {
     assert.equal(typeof field.placeholder, 'object', `field "${field.key}": placeholder`);
     assert.ok(field.placeholder.en, `field "${field.key}": placeholder needs an English text`);
