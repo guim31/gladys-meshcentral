@@ -30,6 +30,21 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- **The MeshCentral password** (or the password of a login token), stored by
+  Gladys in the integration configuration (not in `/data`). It is sent only to
+  the MeshCentral address you configured, in the `x-meshauth` header of the
+  control connection, and never written to the logs. A dedicated account with
+  only the rights it needs, or a login token, is recommended.
+- **Nothing is stored in `/data`**: the state of the computers lives in memory.
+- **Network**: one WebSocket connection (HTTPS, or HTTP if you typed it) to
+  your MeshCentral server only. A self-signed certificate is accepted only when
+  you turn the option on. A refused login is never retried by itself.
+- **Commands**: wake, restart and shut down are off by default, and are sent
+  only for a computer of the followed groups on which the account has the
+  matching right.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+MeshCentral and the computers it manages.

@@ -1,61 +1,124 @@
-# Demo Devices Template
+# MeshCentral
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Brings your **MeshCentral** computers into Gladys: which ones are online, who is logged in, their
+operating system, when they were last seen, and wake, restart and shutdown commands for your scenes.
 
-## What you get
+Not affiliated with MeshCentral or its authors. Tested against a real **MeshCentral 1.3.3** server
+with a real Linux MeshAgent; Windows sessions and Wake-on-LAN on a real network were not: feedback
+welcome.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## Overview
+
+- **Computers**: one Gladys device per computer of your device groups: online (its MeshAgent is
+  connected), user session open, logged-in users, operating system, last seen, uptime.
+- **MeshCentral summary**: one device with the computers online and offline.
+- **Scene triggers**: a computer goes offline, a computer is back online (with how long it was
+  away).
+- **Commands** (off by default): wake a computer (Wake-on-LAN through MeshCentral), restart it, shut
+  it down.
+- **Dashboard widget**: computers online and offline, open sessions, and the list of the computers
+  that are offline.
+
+The integration keeps a connection open to MeshCentral: a computer that connects or disconnects shows
+in Gladys within seconds.
+
+## Requirements
+
+- A **MeshCentral** server reachable from Gladys (self-hosted, Docker or not).
+- A MeshCentral **account** that sees the device groups to follow. A dedicated account is best,
+  with only the rights it needs ("Reset / Power Off" and "Wake Devices" for the commands).
+- An account with **two-factor authentication** cannot log in with its password alone: create a
+  **login token** instead (My Account → Login tokens) and use the user name (`~t:...`) and password
+  MeshCentral gives you.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                            | What to enter                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| MeshCentral address              | The address you open MeshCentral with, e.g. `https://mesh.example.com`.         |
+| User name                        | The MeshCentral account, or the user name of a login token.                     |
+| Password                         | Its password.                                                                   |
+| Followed groups                  | Device group names, separated by commas. Empty: every group the account sees.   |
+| Accept a self-signed certificate | MeshCentral creates one at installation: turn this on for your own server only. |
+| Refresh interval                 | 1 to 10 minutes. Connections and disconnections arrive at once anyway.          |
+| Allow power actions              | Off by default. Wake, restart and shutdown.                                     |
+| Language of the feature names    | Set when a device is added to Gladys; also used for the messages.               |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+With several domains, add the domain path to the address (`https://mesh.example.com/customer1/`).
+Then use **Test the connection**: it gives the number of computers followed, in how many groups, and
+how many are online — or why it failed.
 
-## Actions
+## Devices
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+Open the **Discovery** tab of the integration and add the computers to follow.
 
-## Scenes
+| Feature           | Unit   | Notes                                                           |
+| ----------------- | ------ | --------------------------------------------------------------- |
+| Online            | yes/no | The MeshAgent of the computer is connected to MeshCentral.      |
+| User session open | yes/no | At least one user is logged in, as the MeshAgent reports it.    |
+| Logged-in users   | text   | Their names (`DOMAIN\user` on Windows), or "Nobody".            |
+| Operating system  | text   | As MeshCentral shows it.                                        |
+| Last seen         | text   | "Now" when online, else the date and time of its disconnection. |
+| Uptime            | hours  | Since the last start of the computer, while online.             |
+| Computers online  | number | Summary device, followed groups only.                           |
+| Computers offline | number | Summary device, followed groups only.                           |
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+Only the groups "managed using a software agent" are read: Intel AMT only groups, agentless
+devices and IP-KVM ports have no MeshAgent to tell whether they are online.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+## Widget
 
-## Dashboard
+The **MeshCentral computers** widget shows the computers online and offline, the open sessions, and
+the list of the computers that are offline, under the name you gave them in Gladys. Two settings
+hide the sessions and the list.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+## Scene triggers
+
+- **MeshCentral computer offline**: its MeshAgent disconnects (computer shut down, asleep, or off the
+  network). Any computer of the followed groups, added to Gladys or not. Variables: computer name,
+  device group, operating system.
+- **MeshCentral computer back online**: the same variables, plus the minutes it was offline.
+
+Both can be limited to one computer. They only fire on a change: a restart of Gladys, of the
+integration or of MeshCentral never fires them (after MeshCentral comes back, the integration waits 3 minutes for the agents to reconnect).
+
+## Commands
+
+**Wake a computer**, **Restart a computer** and **Shut down a computer**, as buttons of the
+integration page and as scene actions. Off by default: turn on "Allow power actions".
+
+- The MeshCentral account needs the **"Wake Devices"** right on the group to wake, and the **"Reset / Power Off"** right to restart or shut down. The integration checks them first: MeshCentral itself
+  would accept the command and silently do nothing.
+- Restart and shutdown need the computer online; they close the open sessions without asking, and
+  unsaved work is lost.
+- Wake-on-LAN is sent by the MeshAgents online in your groups and by the server: it needs a
+  computer that MeshCentral has already seen (it knows its network card), Wake-on-LAN turned on in
+  its firmware, and another agent on the same network.
+
+## Scene examples
+
+- When a MeshCentral computer goes offline, send a message: "{{triggerEvent.data.device_name}} ({{triggerEvent.data.group}}) is offline".
+- Every weekday at 7:30, wake the office computer.
+- At 23:00, when "User session open" of the children's computer is "no", shut it down.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+| Message                              | What to do                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| User name or password refused        | Check them; the integration does not try again until you save or test.      |
+| Two-factor authentication            | Create a login token in MeshCentral and use its user name and password.     |
+| Blocked after too many failed logins | MeshCentral blocks for 10 minutes by default: wait, then test again.        |
+| Certificate refused                  | Turn on "Accept a self-signed certificate", or give MeshCentral a real one. |
+| Does not answer like MeshCentral     | Check the address, and the domain path if your server has several domains.  |
+| No followed group                    | Check "Followed groups" and that the account sees these groups.             |
+
+## Limits
+
+- Tested against a real MeshCentral 1.3.3 with a real Linux MeshAgent (in a container); the
+  Windows sessions, Wake-on-LAN and the effect of restart and shutdown on a real computer were not:
+  feedback welcome on the forum.
+- The logged-in users are what the MeshAgent reports; an offline computer shows "Nobody".
+- A wrong password is not retried by itself, so that MeshCentral does not block the address of
+  Gladys.
+- Computers of agentless groups are not shown, nor a computer shared with the account without its group.
+- A server that pages the device list (`maxDeviceView`) only gives its first page.

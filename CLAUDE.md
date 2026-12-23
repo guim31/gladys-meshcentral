@@ -32,15 +32,20 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        the integration: control channel, reads, states, events, handlers
+src/meshcentral/client.js         control.ashx WebSocket: x-meshauth login, requests, events
+src/meshcentral/model.js          one read (meshes, nodes, lastconnects) -> groups and computers, rights
+src/meshcentral/errors.js         failure kinds; the ones never retried alone
+src/devices.js                    Gladys devices (computers, summary) and their values
+src/events.js                     scene triggers (computer offline / back online)
+src/commands.js                   wake, restart, shut down (behind allow_power_actions)
+src/widgets.js                    the "computers" dashboard widget
+src/i18n.js                       every text, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/                             node --test, against the SDK's fake Gladys and a fake MeshCentral
+test/fixtures/meshcentral/        real answers of MeshCentral 1.3.3 with a real MeshAgent
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +264,39 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## MeshCentral (control.ashx, vérifié sur la 1.3.3)
+
+- Connexion : WebSocket `<adresse>/control.ashx` (chemin de domaine compris), en-tête
+  `x-meshauth: base64(user),base64(password)` comme `meshctrl.js`. Le serveur envoie `serverinfo` puis
+  `userinfo` si le login passe, sinon `{ action: 'close', cause: 'noauth', msg }` (`noauth-2d` mauvais mot de
+  passe, `tokenrequired` compte avec 2FA) puis ferme. Un domaine inconnu ferme sans un mot ; un mauvais chemin
+  répond 404. Un jeton de connexion (`~t:...` + mot de passe) passe la 2FA.
+- **Ne jamais réessayer seul un login refusé** : MeshCentral bannit l'adresse après 10 échecs en 10 minutes
+  (`settings.maxInvalidLogin`). Le minuteur s'arrête ; seuls une nouvelle config ou le test réessaient.
+- `meshes` et `lastconnects` répondent **sans** `responseid` (appariés par action) ; `nodes` le recopie.
+  `nodes` donne `conn` (bit 1 = agent connecté), `agct`, `osdesc`, `lastbootuptime`, `users` (sessions
+  remontées par l'agent) ; un nœud hors ligne n'a ni `conn` ni `pwr`. `lastconnects` donne la date du dernier
+  changement de connexion (déconnexion pour un hors ligne).
+- Seuls les groupes `mtype: 2` (agent logiciel) sont lus.
+- Événements poussés à la session : `nodeconnect` (`conn` 0/1), `changenode`, `addnode`, `removenode`… Lecture
+  2 s après une rafale.
+- `poweraction` (2 = éteindre, 3 = redémarrer) répond **toujours** `ok`, même sans le droit : les droits
+  (`RESET_OFF` 0x40000, `WAKE` 0x40) sont calculés ici depuis `userinfo.links`, `mesh.links` et les groupes
+  d'utilisateurs. `wakedevices` répond `Used N device(s) to send wake packets` ou `No known MAC addresses…`.
+- Clé d'appareil : l'id de nœud (48 octets, base64 avec `@` et `$`) en 96 chiffres hexadécimaux.
+- Test réel : image `ghcr.io/ylianst/meshcentral`, comptes créés serveur arrêté
+  (`node meshcentral/meshcentral --createaccount … --pass …`, puis `--adminaccount`), agent Linux
+  (`/meshagents?id=6` + `/meshsettings?id=<meshid>`, `MeshServer` réécrit) lancé par `./meshagent run` dans un
+  conteneur Debian. Un tel agent change d'identité à chaque redémarrage du conteneur : le retour en ligne d'un
+  même nœud n'a pas pu être observé en vrai.
+- Après une coupure du canal (MeshCentral redémarré), les agents mettent un moment à revenir : états et
+  événements sont retenus 3 min (`RECONNECT_GRACE_MS`), puis comparés à la lecture d'avant la coupure.
+  Sinon un redémarrage de MeshCentral déclenche « hors ligne » puis « de retour » pour tous.
+- Le serveur ne pingue pas les sessions utilisateur (sauf `browserping`) : ping WebSocket toutes les 30 s,
+  sinon un proxy (nginx 60 s) coupe le canal à chaque cycle.
+- `userinfo.removeRights` retire des droits au compte (0x40 réveil, 0x40000 « Reset / Power Off ») ; un
+  administrateur complet sans lien vers le groupe : droits inconnus, MeshCentral décide.
+- Noms des droits dans l'interface MeshCentral (`translate/translate.json`) : « Reset / Power Off » / fr
+  « Réinitialiser / Éteindre », « Wake Devices » / fr « Réveil d'appareils ».
+- Variables de déclencheur dans une scène : `{{triggerEvent.data.<clé>}}`.
