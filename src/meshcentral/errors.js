@@ -11,6 +11,7 @@ export const ERROR_KINDS = {
   TWO_FACTOR: 'two_factor',
   BANNED: 'banned',
   NO_TOOLS: 'no_tools',
+  ADDRESS_NOT_ALLOWED: 'address_not_allowed',
   CERTIFICATE: 'certificate',
   NOT_MESHCENTRAL: 'not_meshcentral',
   NETWORK: 'network',
@@ -25,6 +26,7 @@ export const FINAL_KINDS = new Set([
   ERROR_KINDS.TWO_FACTOR,
   ERROR_KINDS.BANNED,
   ERROR_KINDS.NO_TOOLS,
+  ERROR_KINDS.ADDRESS_NOT_ALLOWED,
 ]);
 
 export class MeshError extends Error {

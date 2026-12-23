@@ -26,7 +26,7 @@ in Gladys within seconds.
 
 - A **MeshCentral** server reachable from Gladys (self-hosted, Docker or not).
 - A MeshCentral **account** that sees the device groups to follow. A dedicated account is best,
-  with only the rights it needs ("Power actions" and "Wake devices" for the commands).
+  with only the rights it needs ("Reset / Power Off" and "Wake Devices" for the commands).
 - An account with **two-factor authentication** cannot log in with its password alone: create a
   **login token** instead (My Account → Login tokens) and use the user name (`~t:...`) and password
   MeshCentral gives you.
@@ -80,15 +80,14 @@ hide the sessions and the list.
 - **MeshCentral computer back online**: the same variables, plus the minutes it was offline.
 
 Both can be limited to one computer. They only fire on a change: a restart of Gladys, of the
-integration or of MeshCentral never fires them.
+integration or of MeshCentral never fires them (after MeshCentral comes back, the integration waits 3 minutes for the agents to reconnect).
 
 ## Commands
 
 **Wake a computer**, **Restart a computer** and **Shut down a computer**, as buttons of the
 integration page and as scene actions. Off by default: turn on "Allow power actions".
 
-- The MeshCentral account needs the **"Wake devices"** right on the group to wake, and the **"Power
-  actions"** right to restart or shut down. The integration checks them first: MeshCentral itself
+- The MeshCentral account needs the **"Wake Devices"** right on the group to wake, and the **"Reset / Power Off"** right to restart or shut down. The integration checks them first: MeshCentral itself
   would accept the command and silently do nothing.
 - Restart and shutdown need the computer online; they close the open sessions without asking, and
   unsaved work is lost.
@@ -98,7 +97,7 @@ integration page and as scene actions. Off by default: turn on "Allow power acti
 
 ## Scene examples
 
-- When a MeshCentral computer goes offline, send a message: "{{device_name}} ({{group}}) is offline".
+- When a MeshCentral computer goes offline, send a message: "{{triggerEvent.data.device_name}} ({{triggerEvent.data.group}}) is offline".
 - Every weekday at 7:30, wake the office computer.
 - At 23:00, when "User session open" of the children's computer is "no", shut it down.
 
@@ -121,4 +120,5 @@ integration page and as scene actions. Off by default: turn on "Allow power acti
 - The logged-in users are what the MeshAgent reports; an offline computer shows "Nobody".
 - A wrong password is not retried by itself, so that MeshCentral does not block the address of
   Gladys.
-- Computers of agentless groups are not shown.
+- Computers of agentless groups are not shown, nor a computer shared with the account without its group.
+- A server that pages the device list (`maxDeviceView`) only gives its first page.

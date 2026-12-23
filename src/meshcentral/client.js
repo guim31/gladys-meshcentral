@@ -73,7 +73,13 @@ const b64 = (text) => Buffer.from(String(text), 'utf8').toString('base64');
 
 /** The kind of a refusal sent by the server before it closes the socket. */
 function refusalKind(message) {
-  if (message.cause === 'noauth' && message.msg === 'tokenrequired') return ERROR_KINDS.TWO_FACTOR;
+  if (message.cause === 'noauth' && ['tokenrequired', '2farequired'].includes(message.msg)) {
+    return ERROR_KINDS.TWO_FACTOR;
+  }
+  // The address of Gladys is not in the allowed list of the server.
+  if (message.cause === 'noauth' && message.msg === 'noauth-5') {
+    return ERROR_KINDS.ADDRESS_NOT_ALLOWED;
+  }
   if (message.cause === 'noauth') return ERROR_KINDS.AUTH;
   if (message.cause === 'banned' || message.cause === 'locked') return ERROR_KINDS.BANNED;
   if (message.cause === 'notools') return ERROR_KINDS.NO_TOOLS;
@@ -103,6 +109,7 @@ export function createMeshClient({
   password,
   acceptSelfSigned = false,
   timeoutMs = 15000,
+  keepaliveMs = 30000,
 }) {
   /** @type {WebSocket | null} */
   let socket = null;
@@ -110,6 +117,7 @@ export function createMeshClient({
   let serverinfo = null;
   let counter = 0;
   let closedByUs = false;
+  let keepalive = null;
   /** responseid or action -> { resolve, reject, timer } */
   const pending = new Map();
   const eventListeners = new Set();
@@ -121,6 +129,32 @@ export function createMeshClient({
       entry.reject(error);
     }
     pending.clear();
+  }
+
+  /**
+   * A proxy closes an idle WebSocket (nginx after 60 s) and a dead TCP link
+   * goes unnoticed: a ping every keepaliveMs, and no pong by the next one
+   * closes the channel, which the app sees and reopens.
+   */
+  function startKeepalive(ws) {
+    let alive = true;
+    ws.on('pong', () => {
+      alive = true;
+    });
+    clearInterval(keepalive);
+    keepalive = setInterval(() => {
+      if (!alive) {
+        ws.terminate();
+        return;
+      }
+      alive = false;
+      try {
+        ws.ping();
+      } catch {
+        // closing
+      }
+    }, keepaliveMs);
+    keepalive.unref?.();
   }
 
   function onMessage(raw) {
@@ -184,6 +218,7 @@ export function createMeshClient({
             socket = null;
             reject(error);
           } else {
+            startKeepalive(ws);
             resolve({ userinfo, serverinfo });
           }
         };
@@ -244,7 +279,11 @@ export function createMeshClient({
             settle(new MeshError(ERROR_KINDS.NOT_MESHCENTRAL, 'connection closed by the server'));
             return;
           }
-          if (socket === ws) socket = null;
+          if (socket === ws) {
+            socket = null;
+            clearInterval(keepalive);
+            keepalive = null;
+          }
           failPending(new MeshError(ERROR_KINDS.NETWORK, 'connection closed'));
           if (!closedByUs) {
             for (const listener of closeListeners) listener();
@@ -263,45 +302,33 @@ export function createMeshClient({
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         return Promise.reject(new MeshError(ERROR_KINDS.NETWORK, 'not connected'));
       }
+      const key = byAction ? `action:${command.action}` : null;
+      // The same question in flight, answered without responseid: share it.
+      if (key && pending.has(key)) {
+        return pending.get(key).promise;
+      }
       counter += 1;
       const responseid = `gladys-${counter}`;
-      const key = byAction ? `action:${command.action}` : `id:${responseid}`;
-      return new Promise((resolve, reject) => {
-        const previous = pending.get(key);
-        const timer = setTimeout(() => {
-          pending.delete(key);
-          reject(new MeshError(ERROR_KINDS.TIMEOUT, `no answer to ${command.action}`));
-        }, timeoutMs);
-        timer.unref?.();
-        if (previous) {
-          // Same question in flight: both get the same answer.
-          pending.set(key, {
-            timer,
-            resolve: (message) => {
-              clearTimeout(previous.timer);
-              previous.resolve(message);
-              resolve(message);
-            },
-            reject: (error) => {
-              clearTimeout(previous.timer);
-              previous.reject(error);
-              reject(error);
-            },
-          });
-        } else {
-          pending.set(key, { timer, resolve, reject });
-        }
-        socket.send(JSON.stringify({ ...command, responseid }), (err) => {
-          if (err) {
-            const entry = pending.get(key);
-            if (entry) {
-              pending.delete(key);
-              clearTimeout(entry.timer);
-              entry.reject(transportError(err));
-            }
-          }
-        });
+      const slot = key ?? `id:${responseid}`;
+      const entry = {};
+      entry.promise = new Promise((resolve, reject) => {
+        entry.resolve = resolve;
+        entry.reject = reject;
       });
+      entry.timer = setTimeout(() => {
+        if (pending.get(slot) === entry) pending.delete(slot);
+        entry.reject(new MeshError(ERROR_KINDS.TIMEOUT, `no answer to ${command.action}`));
+      }, timeoutMs);
+      entry.timer.unref?.();
+      pending.set(slot, entry);
+      socket.send(JSON.stringify({ ...command, responseid }), (err) => {
+        if (err && pending.get(slot) === entry) {
+          pending.delete(slot);
+          clearTimeout(entry.timer);
+          entry.reject(transportError(err));
+        }
+      });
+      return entry.promise;
     },
 
     /** @param {(event: object) => void} listener */
@@ -324,6 +351,8 @@ export function createMeshClient({
 
     close() {
       closedByUs = true;
+      clearInterval(keepalive);
+      keepalive = null;
       failPending(new MeshError(ERROR_KINDS.NETWORK, 'connection closed'));
       if (socket) {
         try {

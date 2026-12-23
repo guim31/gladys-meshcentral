@@ -171,19 +171,19 @@ export const TEXT = {
   },
 };
 
-/** Names of the MeshCentral rights, as its interface shows them. */
+/** Names of the MeshCentral rights, as its interface shows them (its translate.json). */
 export const RIGHT_NAMES = {
   wake: {
-    en: 'Wake devices',
-    fr: 'Réveiller les appareils',
-    de: 'Geräte aufwecken',
-    es: 'Despertar dispositivos',
+    en: 'Wake Devices',
+    fr: "Réveil d'appareils",
+    de: 'Geräte wecken',
+    es: 'Despertar Dispositivos',
   },
   resetOff: {
-    en: 'Power actions',
-    fr: "Actions d'alimentation",
-    de: 'Energieaktionen',
-    es: 'Acciones de energía',
+    en: 'Reset / Power Off',
+    fr: 'Réinitialiser / Éteindre',
+    de: 'Zurücksetzen / Ausschalten',
+    es: 'Reiniciar / Apagar',
   },
 };
 
@@ -192,7 +192,7 @@ export const REASONS = {
   bad_url: {
     en: 'the address is not valid, e.g. https://mesh.example.com.',
     fr: "l'adresse n'est pas valide, par ex. https://mesh.example.com.",
-    de: 'die Adresse ist ungültig, z. B. https://mesh.example.com.',
+    de: 'Die Adresse ist ungültig, z. B. https://mesh.example.com.',
     es: 'la dirección no es válida, p. ej. https://mesh.example.com.',
   },
   auth: {
@@ -204,7 +204,7 @@ export const REASONS = {
   two_factor: {
     en: 'this account uses two-factor authentication: use a login token instead.',
     fr: 'ce compte utilise la double authentification : utilisez plutôt un jeton de connexion.',
-    de: 'dieses Konto nutzt Zwei-Faktor-Authentifizierung: Nutze stattdessen ein Login-Token.',
+    de: 'Dieses Konto nutzt Zwei-Faktor-Authentifizierung: Nutze stattdessen ein Login-Token.',
     es: 'esta cuenta usa la autenticación de dos factores: use en su lugar un token de inicio de sesión.',
   },
   banned: {
@@ -216,8 +216,14 @@ export const REASONS = {
   no_tools: {
     en: 'this account may not use MeshCentral tools: remove its "No tools" restriction.',
     fr: "ce compte n'a pas le droit d'utiliser les outils MeshCentral : retirez sa restriction « No tools ».",
-    de: 'dieses Konto darf keine MeshCentral-Werkzeuge nutzen: Entferne seine Einschränkung „No tools“.',
+    de: 'Dieses Konto darf keine MeshCentral-Werkzeuge nutzen: Entferne seine Einschränkung „No tools“.',
     es: 'esta cuenta no puede usar las herramientas de MeshCentral: quite su restricción «No tools».',
+  },
+  address_not_allowed: {
+    en: 'MeshCentral does not allow logins from the address of Gladys: add it to the allowed addresses of the server.',
+    fr: "MeshCentral n'autorise pas les connexions depuis l'adresse de Gladys : ajoutez-la aux adresses autorisées du serveur.",
+    de: 'MeshCentral erlaubt keine Anmeldung von der Adresse von Gladys: Füge sie den erlaubten Adressen des Servers hinzu.',
+    es: 'MeshCentral no permite inicios de sesión desde la dirección de Gladys: añádala a las direcciones permitidas del servidor.',
   },
   certificate: {
     en: 'certificate refused: turn on "Accept a self-signed certificate".',
@@ -228,13 +234,13 @@ export const REASONS = {
   not_meshcentral: {
     en: 'this address does not answer like a MeshCentral server.',
     fr: 'cette adresse ne répond pas comme un serveur MeshCentral.',
-    de: 'diese Adresse antwortet nicht wie ein MeshCentral-Server.',
+    de: 'Diese Adresse antwortet nicht wie ein MeshCentral-Server.',
     es: 'esta dirección no responde como un servidor MeshCentral.',
   },
   network: {
     en: 'no answer, check the address and the port.',
     fr: "pas de réponse, vérifiez l'adresse et le port.",
-    de: 'keine Antwort, prüfe Adresse und Port.',
+    de: 'Keine Antwort, prüfe Adresse und Port.',
     es: 'sin respuesta, compruebe la dirección y el puerto.',
   },
   timeout: {
@@ -246,7 +252,7 @@ export const REASONS = {
   refused: {
     en: 'unexpected answer ({detail}).',
     fr: 'réponse inattendue ({detail}).',
-    de: 'unerwartete Antwort ({detail}).',
+    de: 'Unerwartete Antwort ({detail}).',
     es: 'respuesta inesperada ({detail}).',
   },
 };

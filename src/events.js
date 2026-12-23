@@ -6,10 +6,11 @@
 //   covers every computer of the followed groups without adding them all to
 //   Gladys, and carries the name, group and system for the notification text.
 // - computer_back_online: the same computer's agent connects again, with how
-//   long it was away when this container saw it go.
+//   long it was away (from MeshCentral's date of the disconnection).
 //
-// Only transitions fire: the first read after a (re)connection only sets the
-// reference, so a restart of the container or of MeshCentral never fires.
+// Only transitions fire: the first read after a restart of the container only
+// sets the reference. After MeshCentral restarts, src/app.js holds the events
+// while the agents reconnect, then compares with the read before the outage.
 // -----------------------------------------------------------------------------
 
 import { COMPUTER } from './devices.js';
@@ -47,7 +48,8 @@ export function transitionEvents(gladys, previous, current, wentOffline, now) {
     if (old.online && !computer.online) {
       events.push({ key: TRIGGER.COMPUTER_OFFLINE, data: data(gladys, computer) });
     } else if (!old.online && computer.online) {
-      const since = wentOffline.get(computer.key);
+      // MeshCentral's date of the disconnection, else when this container saw it.
+      const since = old.lastChange ?? wentOffline.get(computer.key);
       events.push({
         key: TRIGGER.COMPUTER_BACK_ONLINE,
         data: {

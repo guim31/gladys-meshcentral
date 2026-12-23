@@ -60,6 +60,14 @@ export function rightsOn(user, mesh, node) {
     add(mesh?.links?.[id]?.rights);
     add(node.links?.[id]?.rights);
   }
+  // A full site admin may manage every group without a link: let MeshCentral judge.
+  if (rights === 0 && user.siteadmin === 0xffffffff) return null;
+  // Rights the administrator took from this account (webserver.js removeUserRights).
+  if (typeof user.removeRights === 'number') {
+    for (const right of [RIGHTS.WAKE, RIGHTS.RESET_OFF]) {
+      if (user.removeRights & right) rights &= ~right;
+    }
+  }
   return rights;
 }
 

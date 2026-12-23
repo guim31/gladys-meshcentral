@@ -290,3 +290,13 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   (`/meshagents?id=6` + `/meshsettings?id=<meshid>`, `MeshServer` réécrit) lancé par `./meshagent run` dans un
   conteneur Debian. Un tel agent change d'identité à chaque redémarrage du conteneur : le retour en ligne d'un
   même nœud n'a pas pu être observé en vrai.
+- Après une coupure du canal (MeshCentral redémarré), les agents mettent un moment à revenir : états et
+  événements sont retenus 3 min (`RECONNECT_GRACE_MS`), puis comparés à la lecture d'avant la coupure.
+  Sinon un redémarrage de MeshCentral déclenche « hors ligne » puis « de retour » pour tous.
+- Le serveur ne pingue pas les sessions utilisateur (sauf `browserping`) : ping WebSocket toutes les 30 s,
+  sinon un proxy (nginx 60 s) coupe le canal à chaque cycle.
+- `userinfo.removeRights` retire des droits au compte (0x40 réveil, 0x40000 « Reset / Power Off ») ; un
+  administrateur complet sans lien vers le groupe : droits inconnus, MeshCentral décide.
+- Noms des droits dans l'interface MeshCentral (`translate/translate.json`) : « Reset / Power Off » / fr
+  « Réinitialiser / Éteindre », « Wake Devices » / fr « Réveil d'appareils ».
+- Variables de déclencheur dans une scène : `{{triggerEvent.data.<clé>}}`.

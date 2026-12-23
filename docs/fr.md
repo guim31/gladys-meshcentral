@@ -28,8 +28,7 @@ déconnecte apparaît dans Gladys en quelques secondes.
 
 - Un serveur **MeshCentral** joignable depuis Gladys (auto-hébergé, avec Docker ou non).
 - Un **compte** MeshCentral qui voit les groupes d'appareils à suivre. Un compte dédié est
-  préférable, avec seulement les droits utiles (« Actions d'alimentation » et « Réveiller les
-  appareils » pour les commandes).
+  préférable, avec seulement les droits utiles (« Réinitialiser / Éteindre » et « Réveil d'appareils » pour les commandes).
 - Un compte avec **double authentification** ne peut pas se connecter avec son seul mot de passe :
   créez plutôt un **jeton de connexion** (Mon compte → Jetons de connexion) et utilisez le nom
   d'utilisateur (`~t:...`) et le mot de passe que MeshCentral vous donne.
@@ -84,7 +83,7 @@ Deux réglages masquent les sessions et la liste.
   ligne.
 
 Les deux peuvent être limités à un ordinateur. Ils ne se déclenchent que sur un changement : un
-redémarrage de Gladys, de l'intégration ou de MeshCentral ne les déclenche jamais.
+redémarrage de Gladys, de l'intégration ou de MeshCentral ne les déclenche jamais (au retour de MeshCentral, l'intégration laisse 3 minutes aux agents pour se reconnecter).
 
 ## Commandes
 
@@ -92,8 +91,7 @@ redémarrage de Gladys, de l'intégration ou de MeshCentral ne les déclenche ja
 la page de l'intégration et en actions de scène. Désactivées par défaut : activez « Autoriser les
 actions d'alimentation ».
 
-- Le compte MeshCentral doit avoir le droit **« Réveiller les appareils »** sur le groupe pour
-  réveiller, et le droit **« Actions d'alimentation »** pour redémarrer ou éteindre. L'intégration
+- Le compte MeshCentral doit avoir le droit **« Réveil d'appareils »** sur le groupe pour réveiller, et le droit **« Réinitialiser / Éteindre »** pour redémarrer ou éteindre. L'intégration
   les vérifie d'abord : MeshCentral accepterait la commande sans rien faire.
 - Redémarrer et éteindre demandent un ordinateur en ligne ; les sessions ouvertes sont fermées sans
   demander, le travail non enregistré est perdu.
@@ -103,8 +101,7 @@ actions d'alimentation ».
 
 ## Exemples de scènes
 
-- Quand un ordinateur MeshCentral passe hors ligne, envoyer un message : « {{device_name}}
-  ({{group}}) est hors ligne ».
+- Quand un ordinateur MeshCentral passe hors ligne, envoyer un message : « {{triggerEvent.data.device_name}} ({{triggerEvent.data.group}}) est hors ligne ».
 - Chaque jour de semaine à 7 h 30, réveiller l'ordinateur du bureau.
 - À 23 h, quand « Session utilisateur ouverte » de l'ordinateur des enfants vaut « non », l'éteindre.
 
@@ -128,4 +125,5 @@ actions d'alimentation ».
   « Personne ».
 - Un mauvais mot de passe n'est pas réessayé tout seul, pour que MeshCentral ne bloque pas l'adresse
   de Gladys.
-- Les ordinateurs des groupes sans agent ne sont pas affichés.
+- Les ordinateurs des groupes sans agent ne sont pas affichés, ni un ordinateur partagé avec le compte sans son groupe.
+- Un serveur qui pagine la liste des appareils (`maxDeviceView`) n'en donne que la première page.

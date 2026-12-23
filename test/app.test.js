@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
 import { createWorld, until } from './helpers/world.js';
 import { NODES, PASSWORD, createMeshState } from './helpers/fakeMeshCentral.js';
-import { EVENT_DELAY_MS, HEARTBEAT_MS } from '../src/app.js';
+import { EVENT_DELAY_MS, HEARTBEAT_MS, RECONNECT_GRACE_MS } from '../src/app.js';
 import { LANGUAGES } from '../src/config.js';
 import { nodeKey } from '../src/meshcentral/model.js';
 
@@ -238,9 +238,9 @@ test('scene events: offline and back online on transitions only, with the durati
     assert.deepEqual(
       back.map((e) => [e.data.device_name, e.data.offline_minutes]),
       [
-        // Offline since before the container started: since its first read.
-        ['Kids laptop', 6],
-        ['Living room PC', 5],
+        // From MeshCentral's date of the disconnection (lastconnects).
+        ['Kids laptop', 711],
+        ['Living room PC', 6],
       ],
     );
     const info = world.logger.at('info').map((l) => l.text);
@@ -281,7 +281,7 @@ test('power actions: off by default, then refused or done with a message in red 
     assert.equal(ack.success, false);
     assert.equal(
       ack.error.fr,
-      "Le compte MeshCentral n'a pas le droit « Actions d'alimentation » sur le groupe Home.",
+      "Le compte MeshCentral n'a pas le droit « Réinitialiser / Éteindre » sur le groupe Home.",
     );
     assert.equal(world.mesh.calls('poweraction').length, 0);
 
@@ -499,6 +499,69 @@ test('quiet logs: a normal cycle writes nothing in info, a failure once, never t
     await world.app.readNow();
     assert.ok(world.logger.at('info').some((l) => l.text === 'MeshCentral reachable again'));
     assert.ok(!world.logger.lines.some((l) => l.text.includes(PASSWORD)));
+  } finally {
+    await world.close();
+  }
+});
+
+test('MeshCentral restarting fires nothing while the agents reconnect, a real loss after', async () => {
+  const clock = createClock();
+  const world = await createWorld({ now: clock.now });
+  try {
+    await world.addDevices((d) => d.external_id === LIVING || d.external_id === OFFICE_ON);
+    const states = world.gladys.fake.states.length;
+    // MeshCentral restarts: every agent is disconnected for a while.
+    world.mesh.dropSessions();
+    world.mesh.state.setOnline(NODES.livingRoom, false);
+    world.mesh.state.setOnline(NODES.officeOnline, false);
+    await until(() => world.mesh.sessions === 0, 'the session dropped');
+    clock.advance(30000);
+    await world.app.readNow();
+    assert.equal(world.gladys.fake.connectionStatus.connected, true);
+    assert.deepEqual(world.gladys.fake.sceneEvents, [], 'held while the agents reconnect');
+    assert.equal(world.gladys.fake.states.length, states, 'no offline state published');
+    assert.ok(!world.logger.at('info').some((l) => /is offline/.test(l.text)));
+    // One agent is back, the other really is lost.
+    world.mesh.state.setOnline(NODES.officeOnline, true);
+    clock.advance(RECONNECT_GRACE_MS);
+    await world.app.readNow();
+    assert.deepEqual(
+      world.gladys.fake.sceneEvents.map((e) => [e.key, e.data.device_name]),
+      [['computer_offline', 'Living room PC']],
+    );
+    assert.equal(world.gladys.fake.lastState(feature(NODES.livingRoom, 'online')), 0);
+    assert.equal(world.gladys.fake.lastState(feature(NODES.officeOnline, 'online')), 1);
+  } finally {
+    await world.close();
+  }
+});
+
+test('one connection for concurrent callers, and no login for an action after a refusal', async () => {
+  const world = await createWorld({ config: { allow_power_actions: true } });
+  try {
+    assert.equal(world.mesh.state.logins, 1);
+    world.mesh.dropSessions();
+    await until(() => world.mesh.sessions === 0, 'the session dropped');
+    await Promise.all([
+      world.app.readNow(),
+      world.gladys.fake.action('restart_device', { device: OFFICE_ON }),
+    ]);
+    assert.equal(world.mesh.state.logins, 2, 'one login for the read and the action');
+    assert.equal(world.mesh.sessions, 1);
+
+    await world.gladys.fake.configUpdated({
+      ...world.config,
+      allow_power_actions: true,
+      password: 'x',
+    });
+    const logins = world.mesh.state.logins;
+    const ack = await world.gladys.fake.action('restart_device', { device: OFFICE_ON });
+    assert.equal(ack.success, false);
+    assert.match(ack.error.en, /user name or password refused/);
+    assert.equal(world.mesh.state.logins, logins, 'no new login');
+    // A Gladys reconnection gives the same refused credentials: not tried again.
+    await world.app.restart(await world.gladys.getConfig());
+    assert.equal(world.mesh.state.logins, logins);
   } finally {
     await world.close();
   }

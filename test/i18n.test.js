@@ -157,7 +157,7 @@ test('every message table of the code has the four languages', () => {
       problems(value, `REASONS.${key}`, MAX.message),
     ),
     ...Object.entries(RIGHT_NAMES).flatMap(([key, value]) =>
-      problems(value, `RIGHT_NAMES.${key}`, MAX.short),
+      problems(value, `RIGHT_NAMES.${key}`, MAX.label),
     ),
     ...Object.entries(VALUES).flatMap(([key, value]) =>
       problems(value, `VALUES.${key}`, MAX.short),

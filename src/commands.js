@@ -62,6 +62,7 @@ export function createCommands({ gladys, getConfig, session, refresh, logger }) 
     try {
       state = await session();
     } catch (err) {
+      if (err instanceof ActionFailure) throw err;
       throw new ActionFailure(withReason(TEXT.unreachable, err));
     }
     if (!state.snapshot) {

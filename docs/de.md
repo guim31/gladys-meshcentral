@@ -28,7 +28,7 @@ trennt, erscheint in Gladys innerhalb von Sekunden.
 
 - Ein **MeshCentral**-Server, den Gladys erreicht (selbst gehostet, mit Docker oder ohne).
 - Ein MeshCentral-**Konto**, das die zu überwachenden Gerätegruppen sieht. Am besten ein eigenes
-  Konto mit nur den nötigen Rechten („Energieaktionen“ und „Geräte aufwecken“ für die Befehle).
+  Konto mit nur den nötigen Rechten („Zurücksetzen / Ausschalten“ und „Geräte wecken“ für die Befehle).
 - Ein Konto mit **Zwei-Faktor-Authentifizierung** kann sich nicht nur mit dem Passwort anmelden:
   Lege stattdessen ein **Login-Token** an (Mein Konto → Login-Tokens) und nutze den Benutzernamen
   (`~t:...`) und das Passwort, die MeshCentral dir gibt.
@@ -82,7 +82,7 @@ Einstellungen blenden die Sitzungen und die Liste aus.
 - **MeshCentral-Computer wieder online**: dieselben Variablen, dazu die Minuten offline.
 
 Beide lassen sich auf einen Computer beschränken. Beide lösen nur bei einer Änderung aus: Ein Neustart
-von Gladys, der Integration oder von MeshCentral löst sie nie aus.
+von Gladys, der Integration oder von MeshCentral löst sie nie aus (wenn MeshCentral zurück ist, wartet die Integration 3 Minuten, bis sich die Agenten wieder verbinden).
 
 ## Befehle
 
@@ -90,8 +90,7 @@ von Gladys, der Integration oder von MeshCentral löst sie nie aus.
 der Integrationsseite und als Szenenaktionen. Standardmäßig aus: Schalte „Energieaktionen erlauben“
 ein.
 
-- Das MeshCentral-Konto braucht das Recht **„Geräte aufwecken“** in der Gruppe zum Wecken und das
-  Recht **„Energieaktionen“** zum Neustarten oder Herunterfahren. Die Integration prüft sie zuerst:
+- Das MeshCentral-Konto braucht das Recht **„Geräte wecken“** in der Gruppe zum Wecken und das Recht **„Zurücksetzen / Ausschalten“** zum Neustarten oder Herunterfahren. Die Integration prüft sie zuerst:
   MeshCentral würde den Befehl annehmen und still nichts tun.
 - Neustart und Herunterfahren brauchen einen Computer, der online ist; offene Sitzungen werden ohne
   Rückfrage geschlossen, nicht gespeicherte Arbeit geht verloren.
@@ -101,8 +100,7 @@ ein.
 
 ## Szenenbeispiele
 
-- Wenn ein MeshCentral-Computer offline geht, eine Nachricht senden: „{{device_name}} ({{group}}) ist
-  offline“.
+- Wenn ein MeshCentral-Computer offline geht, eine Nachricht senden: „{{triggerEvent.data.device_name}} ({{triggerEvent.data.group}}) ist offline“.
 - Jeden Werktag um 7:30 den Bürocomputer aufwecken.
 - Um 23:00, wenn „Benutzersitzung offen“ am Kindercomputer „nein“ ist, ihn herunterfahren.
 
@@ -126,4 +124,5 @@ ein.
   zeigt „Niemand“.
 - Ein falsches Passwort wird nicht von selbst erneut versucht, damit MeshCentral die Adresse von
   Gladys nicht sperrt.
-- Computer aus Gruppen ohne Agent werden nicht angezeigt.
+- Computer aus Gruppen ohne Agent werden nicht angezeigt, ebenso wenig ein Computer, der ohne seine Gruppe mit dem Konto geteilt ist.
+- Ein Server, der die Geräteliste seitenweise liefert (`maxDeviceView`), gibt nur die erste Seite.

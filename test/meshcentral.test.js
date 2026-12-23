@@ -99,6 +99,12 @@ test('rightsOn: links of the account, of the group and of its user groups', () =
   assert.ok(hasRight(rights, RIGHTS.RESET_OFF));
   assert.equal(rightsOn(user, { _id: 'mesh//b' }, { _id: 'node//m' }), 0);
   assert.equal(rightsOn(null, mesh, node), null);
+  // Rights taken from the account by the administrator.
+  const limited = rightsOn({ ...user, removeRights: RIGHTS.RESET_OFF }, mesh, node);
+  assert.ok(hasRight(limited, RIGHTS.WAKE));
+  assert.ok(!hasRight(limited, RIGHTS.RESET_OFF));
+  // A full site admin without a link: unknown, MeshCentral decides.
+  assert.equal(rightsOn({ _id: 'user//root', siteadmin: 4294967295, links: {} }, mesh, node), null);
   assert.ok(hasRight(4294967295, RIGHTS.RESET_OFF));
 });
 

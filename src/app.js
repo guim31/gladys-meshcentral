@@ -24,7 +24,7 @@
 import { createLogger } from '@gladysassistant/integration-sdk';
 import { groupFilter, isConfigured, normalizeConfig, pollIntervalMs } from './config.js';
 import { createMeshClient } from './meshcentral/client.js';
-import { FINAL_KINDS } from './meshcentral/errors.js';
+import { ERROR_KINDS, FINAL_KINDS, MeshError } from './meshcentral/errors.js';
 import { filterGroups, readSnapshot } from './meshcentral/model.js';
 import { COMPUTER, buildDiscoveredDevices, featureValues, parseDeviceId } from './devices.js';
 import { transitionEvents } from './events.js';
@@ -41,6 +41,13 @@ export const EVENT_DELAY_MS = 2000;
 
 /** Delay before reconnecting when MeshCentral closes the channel. */
 export const RECONNECT_DELAY_MS = 10000;
+
+/**
+ * After the channel comes back (MeshCentral restarted, network cut), the
+ * agents take a while to reconnect: during this window states and scene
+ * events are held, then compared with the read before the outage.
+ */
+export const RECONNECT_GRACE_MS = 3 * 60 * 1000;
 
 /** The MeshCentral events that change what the integration shows. */
 const RELEVANT_EVENTS = new Set([
@@ -85,8 +92,19 @@ export function createApp({
   let connection = null;
   let snapshot = null;
   let lastError = null;
-  /** A refused login: no new attempt until the config changes or a test. */
+  /** The connection being opened, shared by concurrent callers. */
+  let connecting = null;
+  /** A refused login: no new attempt until the credentials change or a test. */
   let blocked = false;
+  let credentialsKey = null;
+  /** Bumped by restart(): a connection opened for an older config is dropped. */
+  let generation = 0;
+  let everConnected = false;
+  /** The channel was lost after a read: the next connection opens a grace window. */
+  let lost = false;
+  let graceUntil = 0;
+  /** The read before the outage, the reference of the events after the window. */
+  let eventBase = null;
   let lastReadAt = 0;
   let inFlight = null;
   let rerun = false;
@@ -241,23 +259,53 @@ export function createApp({
   function onMeshClose(client) {
     if (connection !== client) return;
     connection = null;
-    issues.fail('channel', 'MeshCentral closed the connection, reconnecting');
+    if (snapshot) lost = true;
+    issues.fail('meshcentral', 'MeshCentral closed the connection, reconnecting');
     if (timers && !stopped) {
       setTimeout(() => readNow(), RECONNECT_DELAY_MS).unref?.();
     }
   }
 
-  async function ensureConnection() {
-    if (connection?.connected) return connection;
+  function ensureConnection() {
+    if (connection?.connected) return Promise.resolve(connection);
+    if (connecting) return connecting;
+    // A channel found dead (its close not seen yet) is an outage too.
+    if (connection && snapshot) lost = true;
     dropConnection();
+    const opened = generation;
     const client = createClient(config);
-    await client.connect();
-    client.onEvent(onMeshEvent);
-    client.onClose(() => onMeshClose(client));
-    connection = client;
-    logger.info('Connected to MeshCentral');
-    issues.ok('channel', 'MeshCentral connection back');
-    return connection;
+    connecting = client
+      .connect()
+      .then(
+        () => {
+          if (opened !== generation || stopped) {
+            client.close();
+            throw new MeshError(ERROR_KINDS.NETWORK, 'configuration changed');
+          }
+          client.onEvent(onMeshEvent);
+          client.onClose(() => onMeshClose(client));
+          connection = client;
+          if (!everConnected) {
+            everConnected = true;
+            logger.info('Connected to MeshCentral');
+          }
+          if (lost && snapshot) {
+            graceUntil = now() + RECONNECT_GRACE_MS;
+            eventBase = eventBase ?? snapshot;
+            logger.debug('Channel back: states and events held while the agents reconnect');
+          }
+          lost = false;
+          return client;
+        },
+        (err) => {
+          client.close();
+          throw err;
+        },
+      )
+      .finally(() => {
+        connecting = null;
+      });
+    return connecting;
   }
 
   /** One read of MeshCentral, and everything that follows from it. */
@@ -283,6 +331,7 @@ export function createApp({
       fresh = await readSnapshot(client);
     } catch (err) {
       dropConnection();
+      if (snapshot) lost = true;
       if (FINAL_KINDS.has(err.kind)) {
         blocked = true;
       }
@@ -311,10 +360,18 @@ export function createApp({
       `Read: ${snapshot.computers.length} computers, ${snapshot.computers.filter((c) => c.online).length} online`,
     );
     await publishDiscovered();
+    if (now() < graceUntil) {
+      // The agents are reconnecting: an offline state now is not news.
+      logger.debug('Agents reconnecting: states and events held');
+      refreshWidget();
+      return;
+    }
+    const base = eventBase ?? previous;
+    eventBase = null;
     await publishStates();
     // Events first: they read when a computer that is back went offline.
-    await fireEvents(previous);
-    trackOffline(previous);
+    await fireEvents(base);
+    trackOffline(base);
     refreshWidget();
   }
 
@@ -352,16 +409,34 @@ export function createApp({
     timer.unref?.();
   }
 
+  /** Wait until no read runs, a read queued meanwhile included. */
+  async function settle() {
+    while (inFlight) {
+      rerun = false;
+      await inFlight;
+    }
+  }
+
   /** A new config, a (re)connection to Gladys: start over. */
   async function restart(newConfig) {
     // A read in progress uses the previous config: let it end, then start over.
-    rerun = false;
-    if (inFlight) {
-      await inFlight;
-    }
+    await settle();
     config = normalizeConfig(newConfig);
+    generation += 1;
     dropConnection();
-    blocked = false;
+    // A Gladys reconnection gives the same config: a refused login stays refused.
+    const key = JSON.stringify([
+      config.meshcentral_url,
+      config.username,
+      config.password,
+      config.accept_self_signed,
+    ]);
+    if (key !== credentialsKey) blocked = false;
+    credentialsKey = key;
+    everConnected = false;
+    lost = false;
+    graceUntil = 0;
+    eventBase = null;
     snapshot = null;
     lastError = null;
     offline.clear();
@@ -376,6 +451,10 @@ export function createApp({
     gladys,
     getConfig: () => config,
     session: async () => {
+      if (blocked) {
+        // Each attempt counts towards the ban of MeshCentral: not again.
+        throw new ActionFailure(lastError ?? localized(TEXT.notReady));
+      }
       const client = await ensureConnection();
       return { client, snapshot };
     },
@@ -424,10 +503,7 @@ export function createApp({
 
     gladys.onAction('test_connection', async () => {
       logger.info('Action: connection test');
-      rerun = false;
-      if (inFlight) {
-        await inFlight;
-      }
+      await settle();
       // A fresh login: the credentials are checked again.
       blocked = false;
       dropConnection();
